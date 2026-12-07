@@ -88,48 +88,44 @@ document.querySelectorAll("[data-select-plan]").forEach((el) => {
   });
 });
 
-// 3. Formspree AJAX Submit with helpful fallback if YOUR_FORM_ID hasn't been replaced yet
+// 3. Tự động ghi Google Sheets + Tự động gửi email trả lời qua Google Apps Script
+const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbwBnDDi1_SAOsUzrSmyeTv2AE3MmDyR1vtUqKwqC2YNWzAWj82Q99PAq3QY_P3lkTnC/exec";
+
 const form = document.getElementById("order-form");
 const statusEl = document.getElementById("form-status");
 const submitBtn = document.getElementById("submit-btn");
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const actionUrl = form.getAttribute("action") || "";
-
-  if (actionUrl.includes("YOUR_FORM_ID")) {
-    statusEl.className = "form-status is-warning";
-    statusEl.textContent =
-      "Chế độ xem thử: Hãy gắn Endpoint Formspree thật của anh (https://formspree.io/f/...) vào index.html để nhận đăng ký thẳng về Gmail!";
-    return;
-  }
 
   submitBtn.disabled = true;
-  submitBtn.textContent = "Đang gửi đăng ký...";
+  submitBtn.textContent = "Đang xử lý & gửi tài liệu...";
   statusEl.className = "form-status";
   statusEl.textContent = "";
 
+  const formData = new FormData(form);
+  const params = new URLSearchParams();
+  for (const [key, value] of formData.entries()) {
+    params.append(key, String(value));
+  }
+
   try {
-    const response = await fetch(actionUrl, {
+    await fetch(APPS_SCRIPT_URL, {
       method: "POST",
-      body: new FormData(form),
-      headers: { Accept: "application/json" }
+      mode: "no-cors",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: params.toString()
     });
 
-    if (response.ok) {
-      form.reset();
-      statusEl.className = "form-status is-success";
-      statusEl.textContent =
-        "Đăng ký thành công! Tác giả sẽ gửi tài liệu về email của anh/chị trong vòng 24 giờ.";
-    } else {
-      statusEl.className = "form-status is-warning";
-      statusEl.textContent =
-        "Gửi chưa thành công. Anh/chị vui lòng thử lại hoặc gửi trực tiếp về maichaupharma.vn@gmail.com.";
-    }
+    form.reset();
+    statusEl.className = "form-status is-success";
+    statusEl.textContent =
+      "Đăng ký thành công! Hệ thống đã tự động gửi email tài liệu về hộp thư của anh/chị (vui lòng kiểm tra thêm mục Quảng cáo/Thư rác nếu chưa thấy sau 1 phút).";
   } catch {
     statusEl.className = "form-status is-warning";
     statusEl.textContent =
-      "Không kết nối được máy chủ Formspree. Vui lòng kiểm tra mạng và thử lại.";
+      "Không kết nối được máy chủ tự động. Anh/chị vui lòng thử lại hoặc nhắn về maichaupharma.vn@gmail.com.";
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Gửi đăng ký nhận tài liệu";
